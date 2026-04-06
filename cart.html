@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carrinho - GLOWRY</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="cart-page">
+    <nav class="navbar">
+        <a href="index.html" class="logo">GLOWRY</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Início</a></li>
+            <li><a href="index.html#feminino">Produtos</a></li>
+        </ul>
+        <div class="nav-icons">
+            <a href="cart.html"><i class="fas fa-shopping-bag"></i><span class="cart-count" id="cartCountNav">0</span></a>
+        </div>
+    </nav>
+
+    <main class="cart-container">
+        <h1 class="cart-title">🛒 SEU CARRINHO</h1>
+        
+        <div class="cart-content">
+            <div class="cart-items" id="cartItems">
+                <!-- Items do carrinho serão renderizados aqui -->
+            </div>
+
+            <div class="cart-summary" id="cartSummary">
+                <h2>Resumo do Pedido</h2>
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <span id="subtotal">R$ 0,00</span>
+                </div>
+                <div class="summary-row">
+                    <span>Frete</span>
+                    <span id="frete">A calcular</span>
+                </div>
+                <div class="summary-divider"></div>
+                <div class="summary-row total">
+                    <span>Total</span>
+                    <span id="total">R$ 0,00</span>
+                </div>
+                <button class="btn-checkout" onclick="finalizarCompra()">FINALIZAR COMPRA</button>
+                <a href="index.html" class="btn-continue">← Continuar Comprando</a>
+            </div>
+        </div>
+
+        <div class="cart-empty" id="cartEmpty" style="display: none;">
+            <i class="fas fa-shopping-bag"></i>
+            <h2>Seu carrinho está vazio</h2>
+            <p>Adicione produtos para começar!</p>
+            <a href="index.html" class="btn-primary">VER PRODUTOS</a>
+        </div>
+    </main>
+
+    <footer class="cart-footer">
+        <p>© 2026 GLOWRY. Todos os direitos reservados.</p>
+    </footer>
+
+    <script>
+        async function loadCart() {
+            try {
+                const response = await fetch('/api/cart');
+                const cart = await response.json();
+                renderCart(cart);
+                updateCartCount(cart);
+            } catch (error) {
+                console.error('Erro ao carregar carrinho:', error);
+            }
+        }
+
+        function renderCart(cart) {
+            const cartItems = document.getElementById('cartItems');
+            const cartEmpty = document.getElementById('cartEmpty');
+            const cartSummary = document.getElementById('cartSummary');
+
+            if (cart.length === 0) {
+                cartItems.innerHTML = '';
+                cartEmpty.style.display = 'flex';
+                cartSummary.style.display = 'none';
+                return;
+            }
+
+            cartEmpty.style.display = 'none';
+            cartSummary.style.display = 'block';
+
+            cartItems.innerHTML = cart.map(item => `
+                <div class="cart-item">
+                    <div class="cart-item-image">
+                        <img src="image/${item.product.image}" alt="${item.product.name}">
+                    </div>
+                    <div class="cart-item-details">
+                        <h3>${item.product.name}</h3>
+                        <p class="cart-item-desc">${item.product.desc}</p>
+                        <p class="cart-item-price">R$ ${item.product.price.toFixed(2).replace('.', ',')}</p>
+                    </div>
+                    <div class="cart-item-quantity">
+                        <button onclick="updateQuantity(${item.productId}, ${item.quantity - 1})">
+                            <i class="fas fa-minus"></i>
+                        </button>
+                        <span>${item.quantity}</span>
+                        <button onclick="updateQuantity(${item.productId}, ${item.quantity + 1})">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="cart-item-total">
+                        R$ ${(item.product.price * item.quantity).toFixed(2).replace('.', ',')}
+                    </div>
+                    <button class="cart-item-remove" onclick="removeItem(${item.productId})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            updateSummary(cart);
+        }
+
+        function updateSummary(cart) {
+            const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+            const frete = subtotal >= 100 ? 0 : 15.90;
+            const total = subtotal + frete;
+
+            document.getElementById('subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+            document.getElementById('frete').textContent = frete === 0 ? 'GRÁTIS 🎉' : `R$ ${frete.toFixed(2).replace('.', ',')}`;
+            document.getElementById('total').textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
+        }
+
+        async function updateQuantity(productId, quantity) {
+            try {
+                const response = await fetch(`/api/cart/${productId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantity })
+                });
+                const cart = await response.json();
+                renderCart(cart);
+                updateCartCount(cart);
+            } catch (error) {
+                console.error('Erro ao atualizar quantidade:', error);
+            }
+        }
+
+        async function removeItem(productId) {
+            try {
+                const response = await fetch(`/api/cart/${productId}`, {
+                    method: 'DELETE'
+                });
+                const cart = await response.json();
+                renderCart(cart);
+                updateCartCount(cart);
+            } catch (error) {
+                console.error('Erro ao remover item:', error);
+            }
+        }
+
+        function updateCartCount(cart) {
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cartCountNav').textContent = totalItems;
+            const cartBadge = document.querySelector('.floating-cart .cart-count');
+            if (cartBadge) {
+                cartBadge.textContent = totalItems;
+            }
+        }
+
+        function finalizarCompra() {
+            alert('🎉 Pedido finalizado com sucesso!\nObrigado por comprar na GLOWRY!');
+        }
+
+        loadCart();
+    </script>
+</body>
+</html>
